@@ -1,0 +1,21 @@
+{
+  "name": "smart-library-management-system",
+  "version": "1.0.0",
+  "description": "Low level design - Smart Library Management System",
+  "main": "src/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "jest"
+  },
+  "keywords": [
+    "oop",
+    "library",
+    "design"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}
