@@ -1,0 +1,23 @@
+sequenceDiagram
+participant Student
+participant LibrarySystem
+participant BorrowService
+participant UserRepository
+participant BookRepository
+participant TransactionRepository
+participant NotificationService
+
+Student->>LibrarySystem: requestBorrow(userId, bookId)
+LibrarySystem->>BorrowService: borrowBook(userId, bookId)
+BorrowService->>UserRepository: getById(userId)
+BorrowService->>BookRepository: findAvailableCopy(bookId)
+alt copy available
+  BorrowService->>BookRepository: markCopyAsBorrowed(copyId)
+  BorrowService->>TransactionRepository: add(transaction)
+  BorrowService->>NotificationService: notify(userId, "borrowed")
+  BorrowService-->>LibrarySystem: BorrowTransaction
+  LibrarySystem-->>Student: confirmation(success)
+else not available
+  BorrowService-->>LibrarySystem: error(not available)
+  LibrarySystem-->>Student: confirmation(failure)
+end

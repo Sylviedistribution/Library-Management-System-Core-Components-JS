@@ -2,28 +2,10 @@ const IdGenerator = require('../utils/IdGenerator');
 const UserFactory = require('../users/UserFactory');
 const Book = require('../books/Book');
 const BookRepository = require('../books/BookRepository');
+const UserRepository = require('../users/UserRepository');
 const TransactionRepository = require('../transactions/TransactionRepository');
 const NotificationService = require('../notifications/NotificationService');
 const BorrowService = require('../transactions/BorrowService');
-
-class UserRepository {
-  constructor() {
-    this.users = new Map();
-  }
-
-  add(user) {
-    this.users.set(user.id, user);
-    return user;
-  }
-
-  getById(userId) {
-    return this.users.get(userId) || null;
-  }
-
-  getAll() {
-    return Array.from(this.users.values());
-  }
-}
 
 class LibrarySystem {
   constructor() {
