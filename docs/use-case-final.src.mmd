@@ -1,19 +1,13 @@
 usecaseDiagram
-    actor Student
-    actor Teacher
+    actor User
     actor Librarian
     actor Scheduler
     actor System
 
-    Student --> (Search Book)
-    Student --> (Borrow Book)
-    Student --> (Return Book)
-    Student --> (View Borrowed Books)
-
-    Teacher --> (Search Book)
-    Teacher --> (Borrow Book)
-    Teacher --> (Return Book)
-    Teacher --> (View Borrowed Books)
+    User --> (Search Book)
+    User --> (Borrow Book)
+    User --> (Return Book)
+    User --> (View Borrowed Books)
 
     Librarian --> (Add New Book)
     Librarian --> (Remove Book)
@@ -25,5 +19,4 @@ usecaseDiagram
     (Borrow Book) ..> (Check Book Availability) : include
     (Return Book) ..> (Notify User) : include
     (Check Overdue Loans) ..> (Notify User) : include
-    (Manage Users) ..> (Register a User) : include
     (View Borrowed Books) ..> (Search Book) : extend
