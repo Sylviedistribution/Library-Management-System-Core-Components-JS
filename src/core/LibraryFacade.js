@@ -1,149 +1,141 @@
-import { LibraryService } from './services/LibraryService.js';
-import { BookRepository, UserRepository, LoanRepository } from './repositories/Repository.js';
-import { EventNotifier } from './observers/EventObserver.js';
-import { NotificationContext, EmailNotification } from './notifications/NotificationStrategy.js';
+import { Librarian } from './Librarian.js';
 
-// Facade Pattern - simplifies complex subsystem interactions
+// Facade pattern - simplified API over Librarian (Singleton)
 export class LibraryFacade {
-  constructor(eventEmitter) {
-    // Initialize repositories
-    this.bookRepository = new BookRepository();
-    this.userRepository = new UserRepository();
-    this.loanRepository = new LoanRepository();
-
-    // Initialize event system
-    this.eventNotifier = new EventNotifier();
-    this.eventEmitter = eventEmitter;
-
-    // Initialize notification system with dependency injection
-    this.notificationContext = new NotificationContext(new EmailNotification());
-
-    // Initialize core service with all dependencies injected
-    this.libraryService = new LibraryService(
-      this.bookRepository,
-      this.userRepository,
-      this.loanRepository,
-      this.eventNotifier
-    );
-
-    // Setup listeners for eventEmitter (for async operations)
-    this.setupEventListeners();
+  constructor() {
+    this.librarian = Librarian.getInstance();
   }
 
-  setupEventListeners() {
-    this.eventEmitter.on('overdue:check', () => {
-      this.libraryService.checkOverdueLoans();
-    });
-  }
+  // ============== BOOKS ==============
 
-  // Public API - Book operations
-  addBook(title, author, isbn, quantity = 1) {
-    return this.libraryService.addBook(title, author, isbn, quantity);
+  addBook(title, author, isbn, category = 'GENERAL', publisher = 'Unknown', quantity = 1) {
+    const book = this.librarian.catalog.addBook(title, author, isbn, category, publisher);
+    for (let i = 0; i < quantity; i++) {
+      this.librarian.bookCopyRepository.createCopy(book.bookId);
+    }
+    this.librarian.notifyObservers({ type: 'BOOK_ADDED', book });
+    return book;
   }
 
   removeBook(bookId) {
-    return this.libraryService.removeBook(bookId);
+    const removed = this.librarian.catalog.removeBook(bookId);
+    if (removed) {
+      this.librarian.notifyObservers({ type: 'BOOK_REMOVED', bookId });
+    }
+    return removed;
   }
 
   getBook(bookId) {
-    return this.libraryService.getBook(bookId);
+    return this.librarian.catalog.getBook(bookId);
   }
 
   getAllBooks() {
-    return this.libraryService.getAllBooks();
-  }
-
-  searchBooks(query) {
-    return this.libraryService.getAllBooks().filter(book =>
-      book.title.toLowerCase().includes(query.toLowerCase()) ||
-      book.author.toLowerCase().includes(query.toLowerCase()) ||
-      book.isbn.includes(query)
-    );
+    return this.librarian.catalog.getAllBooks();
   }
 
   getAvailableBooks() {
-    return this.bookRepository.findAvailable();
+    const available = [];
+    this.getAllBooks().forEach(book => {
+      const copies = this.librarian.bookCopyRepository.getAvailableCopies(book.bookId);
+      if (copies.length > 0) {
+        available.push({ ...book.getDetails(), availableCopies: copies.length });
+      }
+    });
+    return available;
   }
 
-  // Public API - User operations
-  registerUser(name, email, membershipType = 'BASIC') {
-    return this.libraryService.addUser(name, email, membershipType);
+  searchBooks(query) {
+    return this.librarian.catalog.searchByTitle(query)
+      .concat(this.librarian.catalog.searchByAuthor(query));
+  }
+
+  // ============== MEMBERS ==============
+
+  registerUser(name, email, membershipType = 'STANDARD', phone = '') {
+    const member = this.librarian.memberRepository.create(name, email, membershipType, phone);
+    this.librarian.notifyObservers({ type: 'MEMBER_REGISTERED', member });
+    return member;
   }
 
   getUser(userId) {
-    return this.libraryService.getUser(userId);
+    return this.librarian.memberRepository.findById(userId);
   }
 
   getAllUsers() {
-    return this.libraryService.getAllUsers();
+    return this.librarian.memberRepository.getAll();
   }
 
-  // Public API - Loan operations
-  borrowBook(userId, bookId) {
-    return this.libraryService.borrowBook(userId, bookId);
+  // ============== LOANS ==============
+
+  borrowBook(memberId, bookId) {
+    const member = this.librarian.memberRepository.findById(memberId);
+    if (!member) throw new Error('Member not found');
+
+    const copies = this.librarian.bookCopyRepository.getAvailableCopies(bookId);
+    if (copies.length === 0) throw new Error('No available copies');
+
+    const copy = copies[0];
+    const dueDate = new Date();
+    dueDate.setDate(dueDate.getDate() + 14);
+
+    const loan = this.librarian.loanRepository.create(memberId, copy.copyId, dueDate);
+    copy.markIssued();
+    this.librarian.notifyObservers({ type: 'BOOK_BORROWED', loan, member });
+    return loan;
   }
 
   returnBook(loanId) {
-    return this.libraryService.returnBook(loanId);
+    const loan = this.librarian.loanRepository.findById(loanId);
+    if (!loan) throw new Error('Loan not found');
+
+    const copy = this.librarian.bookCopyRepository.getCopy(loan.copyId);
+    if (copy) copy.markReturned();
+
+    loan.returnDate = new Date();
+    this.librarian.loanRepository.update(loanId, { returnDate: loan.returnDate });
+    this.librarian.notifyObservers({ type: 'BOOK_RETURNED', loan });
+    return loan;
   }
 
-  getUserBorrowedBooks(userId) {
-    const user = this.libraryService.getUser(userId);
-    if (!user) return [];
-    return user.getBorrowedBooks().map(loan => ({
-      loanId: loan.id,
-      bookId: loan.bookId,
-      bookTitle: this.getBook(loan.bookId).title,
-      borrowDate: loan.borrowDate,
+  getUserBorrowedBooks(memberId) {
+    const loans = this.librarian.loanRepository.findByMemberId(memberId)
+      .filter(l => !l.returnDate);
+    return loans.map(loan => ({
+      loanId: loan.loanId,
+      copyId: loan.copyId,
+      issueDate: loan.issueDate,
       dueDate: loan.dueDate,
-      daysRemaining: loan.getDaysRemaining(),
-      isOverdue: loan.isOverdue(),
-      fine: loan.fine
+      isOverdue: new Date() > loan.dueDate
     }));
   }
 
   checkOverdueLoans() {
-    return this.libraryService.checkOverdueLoans();
+    return this.librarian.loanRepository.getOverdueLoans();
   }
 
-  getOverdueLoans() {
-    return this.libraryService.getOverdueLoans().map(loan => ({
-      loanId: loan.id,
-      userId: loan.userId,
-      userName: this.getUser(loan.userId).name,
-      bookTitle: this.getBook(loan.bookId).title,
-      dueDate: loan.dueDate,
-      overdueDays: Math.floor((new Date() - loan.dueDate) / (1000 * 60 * 60 * 24)),
-      fine: loan.calculateFine()
-    }));
-  }
-
-  // Public API - Notification management
-  setNotificationStrategy(strategy) {
-    this.notificationContext.setStrategy(strategy);
-  }
+  // ============== OBSERVERS ==============
 
   addObserver(observer) {
-    this.eventNotifier.addObserver(observer);
+    this.librarian.addObserver(observer);
   }
 
-  removeObserver(observer) {
-    this.eventNotifier.removeObserver(observer);
-  }
+  // ============== STATS ==============
 
-  getNotificationHistory() {
-    return this.notificationContext.getHistory();
-  }
-
-  // Statistics
   getLibraryStats() {
+    const copyStats = this.librarian.bookCopyRepository.getStats();
+    const members = this.librarian.memberRepository.getAll();
+    const activeLoans = this.librarian.loanRepository.getAll()
+      .filter(l => !l.returnDate).length;
+
     return {
-      totalBooks: this.libraryService.getAllBooks().length,
-      totalUsers: this.libraryService.getAllUsers().length,
-      activeLoans: this.libraryService.getActiveLoans().length,
-      overdueLoans: this.libraryService.getOverdueLoans().length,
-      totalFinesOwed: this.libraryService.getOverdueLoans()
-        .reduce((sum, loan) => sum + loan.calculateFine(), 0)
+      totalBooks: this.getAllBooks().length,
+      totalCopies: copyStats.totalCopies,
+      availableCopies: copyStats.availableCopies,
+      issuedCopies: copyStats.issuedCopies,
+      lostCopies: copyStats.lostCopies,
+      totalMembers: members.length,
+      activeLoans,
+      overdueLoans: this.checkOverdueLoans().length
     };
   }
 }

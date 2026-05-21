@@ -1,30 +1,26 @@
-// Book entity with interface-like structure
+import { Utils } from '../../utils/Utils.js';
+
+// Book represents the abstract concept of a book (metadata)
+// Physical copies are managed by BookCopy entities
 export class Book {
-  constructor(id, title, author, isbn, quantity = 1, availableQuantity = quantity) {
-    this.id = id;
+  constructor(title, author, isbn, category = 'GENERAL', publisher = 'Unknown') {
+    this.bookId = Utils.generateId('BOOK');
     this.title = title;
     this.author = author;
     this.isbn = isbn;
-    this.quantity = quantity;
-    this.availableQuantity = availableQuantity;
+    this.category = category;
+    this.publisher = publisher;
     this.createdAt = new Date();
   }
 
-  isAvailable() {
-    return this.availableQuantity > 0;
-  }
-
-  decreaseAvailability() {
-    if (!this.isAvailable()) {
-      throw new Error(`Book "${this.title}" is not available`);
-    }
-    this.availableQuantity--;
-  }
-
-  increaseAvailability() {
-    if (this.availableQuantity >= this.quantity) {
-      throw new Error('Cannot exceed total quantity');
-    }
-    this.availableQuantity++;
+  getDetails() {
+    return {
+      bookId: this.bookId,
+      title: this.title,
+      author: this.author,
+      isbn: this.isbn,
+      category: this.category,
+      publisher: this.publisher
+    };
   }
 }

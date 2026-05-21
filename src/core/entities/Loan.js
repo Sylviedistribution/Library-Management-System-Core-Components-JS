@@ -1,13 +1,14 @@
-// Loan entity representing a book transaction
+import { Utils } from '../../utils/Utils.js';
+
+// Represents a book transaction/loan of a BookCopy to a Member
 export class Loan {
-  constructor(id, userId, bookId, borrowDate, dueDate) {
-    this.id = id;
-    this.userId = userId;
-    this.bookId = bookId;
-    this.borrowDate = borrowDate;
+  constructor(memberId, copyId, dueDate) {
+    this.loanId = Utils.generateId('LOAN');
+    this.memberId = memberId;
+    this.copyId = copyId;
+    this.issueDate = new Date();
     this.dueDate = dueDate;
     this.returnDate = null;
-    this.fine = 0;
   }
 
   isReturned() {
@@ -23,11 +24,6 @@ export class Loan {
     if (!this.isOverdue()) return 0;
     const overdueDays = Math.floor((new Date() - this.dueDate) / (1000 * 60 * 60 * 24));
     return overdueDays * dailyRate;
-  }
-
-  returnBook(returnDate = new Date()) {
-    this.returnDate = returnDate;
-    this.fine = this.calculateFine();
   }
 
   getDaysRemaining() {

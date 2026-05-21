@@ -1,124 +1,62 @@
-import { Application } from './core/Application.js';
-import {
-  EmailNotification,
-  SMSNotification,
-  InAppNotification
-} from './core/notifications/NotificationStrategy.js';
-import {
-  OverdueObserver,
-  BookReturnObserver,
-  BorrowConfirmationObserver
-} from './core/observers/EventObserver.js';
-import { IdGenerator } from './utils/Utils.js';
+import { LibraryFacade } from './core/LibraryFacade.js';
 
-// Initialize the application
-const app = new Application();
-const library = app.start();
+console.log('=== Smart Library Management System ===\n');
 
-console.log('=== Smart Library Management System Demo ===\n');
+const facade = new LibraryFacade();
 
 // Add books
-console.log('Adding books...');
-const book1 = library.addBook(
-  'Clean Code',
-  'Robert C. Martin',
-  '9780132350884',
-  3
-);
-const book2 = library.addBook(
-  'The Pragmatic Programmer',
-  'David Thomas',
-  '9780135957059',
-  2
-);
-const book3 = library.addBook(
-  'Design Patterns',
-  'Gang of Four',
-  '9780201633610',
-  1
-);
-console.log(`Added ${library.getAllBooks().length} books\n`);
+console.log('📚 Adding books to library...');
+const book1 = facade.addBook('Clean Code', 'Robert Martin', '9780132350884', 'Programming', 'Prentice Hall', 2);
+const book2 = facade.addBook('Design Patterns', 'Gang of Four', '9780201633610', 'Programming', 'Addison-Wesley', 1);
+console.log(`✓ Added: "${book1.title}" and "${book2.title}"\n`);
 
-// Register users
-console.log('Registering users...');
-const user1 = library.registerUser('Alice Johnson', 'alice@example.com', 'STANDARD');
-const user2 = library.registerUser('Bob Smith', 'bob@example.com', 'BASIC');
-const user3 = library.registerUser('Charlie Brown', 'charlie@example.com', 'PREMIUM');
-console.log(`Registered ${library.getAllUsers().length} users\n`);
+// Register members
+console.log('👥 Registering library members...');
+const member1 = facade.registerUser('Alice Johnson', 'alice@example.com', 'STANDARD', '555-1001');
+const member2 = facade.registerUser('Bob Smith', 'bob@example.com', 'PREMIUM', '555-1002');
+console.log(`✓ Registered: ${member1.name} and ${member2.name}\n`);
 
-// Setup notification system with observers
-console.log('Setting up notification system...');
-library.setNotificationStrategy(new EmailNotification());
-
-const overdueObserver = new OverdueObserver(library.notificationContext);
-const returnObserver = new BookReturnObserver(library.notificationContext);
-const borrowObserver = new BorrowConfirmationObserver(library.notificationContext);
-
-library.addObserver(overdueObserver);
-library.addObserver(returnObserver);
-library.addObserver(borrowObserver);
-console.log('Observers registered\n');
+// Display available books
+console.log('📖 Available books:');
+facade.getAvailableBooks().forEach(book => {
+  console.log(`  - ${book.title} by ${book.author} (${book.availableCopies} copies)`);
+});
+console.log();
 
 // Borrow books
-console.log('=== Borrowing Books ===');
-try {
-  const loan1 = library.borrowBook(user1.id, book1.id);
-  console.log(`✓ ${user1.name} borrowed "${book1.title}"\n`);
+console.log('📤 Borrowing books...');
+const loan1 = facade.borrowBook(member1.userId, book1.bookId);
+console.log(`✓ ${member1.name} borrowed "${book1.title}" - Due: ${loan1.dueDate.toDateString()}`);
 
-  const loan2 = library.borrowBook(user2.id, book2.id);
-  console.log(`✓ ${user2.name} borrowed "${book2.title}"\n`);
+const loan2 = facade.borrowBook(member2.userId, book2.bookId);
+console.log(`✓ ${member2.name} borrowed "${book2.title}" - Due: ${loan2.dueDate.toDateString()}\n`);
 
-  const loan3 = library.borrowBook(user3.id, book3.id);
-  console.log(`✓ ${user3.name} borrowed "${book3.title}"\n`);
-} catch (error) {
-  console.error(`✗ Error: ${error.message}\n`);
-}
-
-// Display borrowed books
-console.log('=== User Borrowed Books ===');
-console.log(`${user1.name}:`, library.getUserBorrowedBooks(user1.id));
-console.log(`${user2.name}:`, library.getUserBorrowedBooks(user2.id));
-console.log();
-
-// Search functionality
-console.log('=== Search Functionality ===');
-const searchResults = library.searchBooks('clean');
-console.log(`Search results for "clean":`, searchResults.map(b => b.title));
-console.log();
-
-// Available books
-console.log('=== Available Books ===');
-const available = library.getAvailableBooks();
-console.log(`Available books: ${available.length}`);
-available.forEach(book => {
-  console.log(`- ${book.title} (${book.availableQuantity}/${book.quantity})`);
+// Show user's borrowed books
+console.log(`📑 ${member1.name}'s borrowed books:`);
+const borrowed = facade.getUserBorrowedBooks(member1.userId);
+borrowed.forEach(loan => {
+  console.log(`  - Copy ID: ${loan.copyId}, Due: ${loan.dueDate.toDateString()}`);
 });
 console.log();
 
-// Return a book
-console.log('=== Returning Books ===');
-const loans = library.getUserBorrowedBooks(user1.id);
-if (loans.length > 0) {
-  const loanId = loans[0].loanId;
-  library.returnBook(loanId);
-  console.log(`✓ ${user1.name} returned the book\n`);
-}
+// Check library stats
+console.log('📊 Library Statistics:');
+const stats = facade.getLibraryStats();
+Object.entries(stats).forEach(([key, value]) => {
+  console.log(`  ${key}: ${value}`);
+});
+console.log();
 
-// Library statistics
-console.log('=== Library Statistics ===');
-const stats = library.getLibraryStats();
-console.log(`Total Books: ${stats.totalBooks}`);
-console.log(`Total Users: ${stats.totalUsers}`);
-console.log(`Active Loans: ${stats.activeLoans}`);
-console.log(`Overdue Loans: ${stats.overdueLoans}`);
-console.log(`Total Fines Owed: $${stats.totalFinesOwed}\n`);
+// Return book
+console.log('📥 Returning books...');
+const returned = facade.returnBook(loan1.loanId);
+console.log(`✓ Returned copy ${returned.copyId} (Fine if overdue: $${returned.calculateFine()})\n`);
 
-// Display notification history
-console.log('=== Notification History ===');
-const notifications = library.getNotificationHistory();
-console.log(`Total Notifications Sent: ${notifications.length}`);
-notifications.forEach((notification, index) => {
-  console.log(`${index + 1}. [${notification.type}] ${notification.message}`);
+// Final stats
+console.log('📊 Final Statistics:');
+const finalStats = facade.getLibraryStats();
+Object.entries(finalStats).forEach(([key, value]) => {
+  console.log(`  ${key}: ${value}`);
 });
 
-console.log('\n=== Demo Complete ===');
+console.log('\n✨ Demo completed successfully!');

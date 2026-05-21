@@ -1,37 +1,38 @@
-// User entity with member-specific properties
+import { Utils } from '../../utils/Utils.js';
+
+// Member entity - represents a library member
 export class User {
-  constructor(id, name, email, membershipType = 'BASIC') {
-    this.id = id;
+  constructor(name, email, type = 'STANDARD', phone = '') {
+    this.userId = Utils.generateId('MEMBER');
     this.name = name;
     this.email = email;
-    this.membershipType = membershipType;
+    this.type = type;
+    this.phone = phone;
+    this.maxBorrowLimit = this.getMaxBorrowLimit();
     this.borrowedBooks = [];
     this.createdAt = new Date();
   }
 
-  addBorrowedBook(loan) {
-    this.borrowedBooks.push(loan);
+  addBorrowedBook(loanId) {
+    if (!this.borrowedBooks.includes(loanId)) {
+      this.borrowedBooks.push(loanId);
+    }
   }
 
   removeBorrowedBook(loanId) {
-    this.borrowedBooks = this.borrowedBooks.filter(loan => loan.id !== loanId);
-  }
-
-  getBorrowedBooks() {
-    return [...this.borrowedBooks];
+    this.borrowedBooks = this.borrowedBooks.filter(id => id !== loanId);
   }
 
   getCurrentBorrowCount() {
-    return this.borrowedBooks.filter(loan => !loan.isReturned()).length;
+    return this.borrowedBooks.length;
   }
 
   canBorrow() {
-    const maxBooks = this.getMembershipLimit();
-    return this.getCurrentBorrowCount() < maxBooks;
+    return this.getCurrentBorrowCount() < this.maxBorrowLimit;
   }
 
-  getMembershipLimit() {
+  getMaxBorrowLimit() {
     const limits = { BASIC: 3, STANDARD: 5, PREMIUM: 10 };
-    return limits[this.membershipType] || limits.BASIC;
+    return limits[this.type] || limits.STANDARD;
   }
 }
