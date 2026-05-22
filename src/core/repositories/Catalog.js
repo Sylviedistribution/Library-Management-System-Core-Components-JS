@@ -1,4 +1,4 @@
-import { Book } from '../entities/Book.js';
+import { BookFactory } from '../factories/Factory.js';
 
 export class Catalog {
   constructor() {
@@ -6,7 +6,7 @@ export class Catalog {
   }
 
   addBook(title, author, isbn, category = 'GENERAL', publisher = 'Unknown') {
-    const book = new Book(title, author, isbn, category, publisher);
+    const book = BookFactory.create({ title, author, isbn, category, publisher });
     this.books.set(book.bookId, book);
     return book;
   }

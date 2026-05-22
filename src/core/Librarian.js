@@ -3,38 +3,32 @@ import { MemberRepository } from './repositories/MemberRepository.js';
 import { BookCopyRepository } from './repositories/BookCopyRepository.js';
 import { LoanRepository } from './repositories/LoanRepository.js';
 
-// Singleton pattern - only one Librarian manages the entire library
+// Librarian manages the library state. It is NOT a singleton to keep
+// the design friendly to dependency injection and testing.
 export class Librarian {
-  static instance = null;
-
-  constructor(staffId = 'LIBRARIAN_001', name = 'Head Librarian') {
-    if (Librarian.instance !== null) {
-      return Librarian.instance;
-    }
-
+  constructor({ staffId = 'LIBRARIAN_001', name = 'Head Librarian',
+    catalog = null, memberRepository = null, bookCopyRepository = null, loanRepository = null } = {}) {
     this.staffId = staffId;
     this.name = name;
-    this.catalog = new Catalog();
-    this.memberRepository = new MemberRepository();
-    this.bookCopyRepository = new BookCopyRepository();
-    this.loanRepository = new LoanRepository();
+    this.catalog = catalog || new Catalog();
+    this.memberRepository = memberRepository || new MemberRepository();
+    this.bookCopyRepository = bookCopyRepository || new BookCopyRepository();
+    this.loan_repository = loanRepository; // preserve potential external name
+    this.loanRepository = loanRepository || new LoanRepository();
     this.observers = [];
-
-    Librarian.instance = this;
-  }
-
-  static getInstance() {
-    if (Librarian.instance === null) {
-      Librarian.instance = new Librarian();
-    }
-    return Librarian.instance;
   }
 
   addObserver(observer) {
     this.observers.push(observer);
   }
 
+  removeObserver(observer) {
+    this.observers = this.observers.filter(o => o !== observer);
+  }
+
   notifyObservers(event) {
-    this.observers.forEach(observer => observer.update(event));
+    this.observers.forEach(observer => {
+      try { observer.update(event); } catch (e) { /* observer failure shouldn't break flow */ }
+    });
   }
 }

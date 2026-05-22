@@ -1,9 +1,15 @@
 import { Librarian } from './Librarian.js';
+import { NotificationContext, ConsoleNotification } from './notifications/NotificationStrategy.js';
+import { EventNotifier } from './observers/EventObserver.js';
 
-// Facade pattern - simplified API over Librarian (Singleton)
+// Facade pattern - simplified API over Librarian
 export class LibraryFacade {
-  constructor() {
-    this.librarian = Librarian.getInstance();
+  constructor({ librarian = null, notificationContext = null } = {}) {
+    this.librarian = librarian || new Librarian();
+    this.notificationContext = notificationContext || new NotificationContext(new ConsoleNotification());
+    // add a default event notifier that forwards events to the notification context
+    this.eventNotifier = new EventNotifier(this.notificationContext);
+    this.librarian.addObserver(this.eventNotifier);
   }
 
   // ============== BOOKS ==============
@@ -117,6 +123,10 @@ export class LibraryFacade {
 
   addObserver(observer) {
     this.librarian.addObserver(observer);
+  }
+
+  setNotificationStrategy(strategy) {
+    this.notificationContext.setStrategy(strategy);
   }
 
   // ============== STATS ==============
